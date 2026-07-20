@@ -1,0 +1,6 @@
+{
+  "name": "GDGoC Nexus",
+  "description": "The ultimate community operating system for Google Developer Groups on Campus (GDGoC), centralizing events, certificates, resources, notifications, and AI mentorship.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
