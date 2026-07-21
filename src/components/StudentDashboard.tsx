@@ -121,6 +121,7 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
   
   // App UX States (unified with organizer and admin tabs!)
   const [activeTab, setActiveTab] = useState<string>(currentUser.role === 'ORGANIZER' ? 'create-event' : 'overview');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   
   useEffect(() => {
     setActiveTab(currentUser.role === 'ORGANIZER' ? 'create-event' : 'overview');
@@ -139,6 +140,19 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
     { senderRole: 'AI', content: `Hey ${currentUser.name}! I am your AI Mentor. I see you scored 350 contribution points and unlocked the AI Pioneer Badge! Let's conquer your career goals together. Ask me anything about Cloud and Mobile architectures.` }
   ]);
   const [isAiLoading, setIsAiLoading] = useState(false);
+
+  // Floating XP Points interactive feedback state
+  const [floatingPoints, setFloatingPoints] = useState<{ id: number; text: string; x: number; y: number }[]>([]);
+
+  const spawnXP = (text: string, x?: number, y?: number) => {
+    const finalX = x ?? (typeof window !== 'undefined' ? window.innerWidth / 2 : 300);
+    const finalY = y ?? (typeof window !== 'undefined' ? window.innerHeight / 2 : 300);
+    const id = Date.now() + Math.random();
+    setFloatingPoints(prev => [...prev, { id, text, x: finalX, y: finalY }]);
+    setTimeout(() => {
+      setFloatingPoints(prev => prev.filter(p => p.id !== id));
+    }, 1200);
+  };
 
   // Modal / Feedback Toast States
   const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
@@ -275,13 +289,15 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
     }
   };
 
-  // AI Mentor Send Message Handler
-  const handleSendMentorMessage = async () => {
-    if (!chatMessage.trim()) return;
+  // AI Mentor Send Message Handler (supports custom direct text injection for chips!)
+  const handleSendMentorMessage = async (customText?: string) => {
+    const finalMsg = (customText || chatMessage).trim();
+    if (!finalMsg) return;
 
-    const userMsg = chatMessage.trim();
-    setChatMessage('');
-    setChatHistory(prev => [...prev, { senderRole: 'USER', content: userMsg }]);
+    if (!customText) {
+      setChatMessage('');
+    }
+    setChatHistory(prev => [...prev, { senderRole: 'USER', content: finalMsg }]);
     setIsAiLoading(true);
 
     try {
@@ -290,7 +306,7 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: currentUser.id,
-          message: userMsg,
+          message: finalMsg,
           history: chatHistory.slice(-4) // Send recent context
         })
       });
@@ -302,7 +318,7 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
         setChatHistory(prev => [...prev, { senderRole: 'AI', content: 'Connection timed out. My systems are currently parsing cloud logs, please try again!' }]);
       }
     } catch (err) {
-      setChatHistory(prev => [...prev, { senderRole: 'AI', content: 'Fallback demo: That is extremely interesting. Integrating Firebase endpoints usually requires configuring firestore.rules properly. Make sure to define authorization constraints!' }]);
+      setChatHistory(prev => [...prev, { senderRole: 'AI', content: `Fallback Advisor: Designing for GCP requires choosing between serverless (Cloud Run) or container orchestration (GKE). To help you study for the GCP Certification, let's explore ${finalMsg.toLowerCase().includes('roadmap') ? 'Google Cloud Developer Roadmaps' : 'cloud architecture patterns'}!` }]);
     } finally {
       setIsAiLoading(false);
     }
@@ -647,14 +663,23 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                       <button
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id)}
-                        className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg text-xs font-medium transition-all text-left cursor-pointer ${
+                        className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer relative ${
                           activeTab === tab.id 
-                            ? 'bg-blue-600 text-white shadow-md shadow-blue-500/15 font-bold' 
-                            : 'text-gray-400 hover:text-white hover:bg-white/5'
+                            ? 'text-white font-bold' 
+                            : 'text-gray-400 hover:text-white'
                         }`}
                       >
-                        <Icon className="w-4 h-4" />
-                        {tab.label}
+                        {activeTab === tab.id && (
+                          <motion.div
+                            layoutId="student-sidebar-pill"
+                            className="absolute inset-0 bg-blue-600 rounded-lg -z-0 shadow-md shadow-blue-500/15"
+                            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                          />
+                        )}
+                        <span className="relative z-10 flex items-center gap-3">
+                          <Icon className="w-4 h-4" />
+                          {tab.label}
+                        </span>
                       </button>
                     );
                   })}
@@ -677,14 +702,23 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                       <button
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id)}
-                        className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg text-xs font-medium transition-all text-left cursor-pointer ${
+                        className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer relative ${
                           activeTab === tab.id 
-                            ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/15 font-bold' 
-                            : 'text-gray-400 hover:text-white hover:bg-emerald-500/5'
+                            ? 'text-white font-bold' 
+                            : 'text-gray-400 hover:text-white'
                         }`}
                       >
-                        <Icon className="w-4 h-4" />
-                        {tab.label}
+                        {activeTab === tab.id && (
+                          <motion.div
+                            layoutId="organizer-sidebar-pill"
+                            className="absolute inset-0 bg-emerald-600 rounded-lg -z-0 shadow-md shadow-emerald-500/15"
+                            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                          />
+                        )}
+                        <span className="relative z-10 flex items-center gap-3">
+                          <Icon className="w-4 h-4" />
+                          {tab.label}
+                        </span>
                       </button>
                     );
                   })}
@@ -784,10 +818,17 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
 
         {/* INNER CONTENT SPREADS */}
         <div className="p-6 md:p-10 max-w-7xl mx-auto w-full space-y-8">
-          
-          {/* TAB 1: OVERVIEW COMPONENT */}
-          {activeTab === 'overview' && (
-            <div className="space-y-8">
+          <AnimatePresence mode="wait">
+            {/* TAB 1: OVERVIEW COMPONENT */}
+            {activeTab === 'overview' && (
+            <motion.div
+              key="overview"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="space-y-8"
+            >
               {/* BENTO BLOCK: STATS ROW */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.01]">
@@ -903,10 +944,20 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
 
                       <div className="space-y-3.5">
                         {roadmap.nodes.map(node => (
-                          <div 
+                          <motion.div 
                             key={node.id} 
-                            onClick={() => handleToggleRoadmapNode(node.id, node.status)}
-                            className={`p-3.5 rounded-xl border transition-all flex items-start gap-3.5 cursor-pointer hover:border-white/10 ${
+                            whileHover={{ x: 6, scale: 1.01 }}
+                            whileTap={{ scale: 0.99 }}
+                            transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+                            onClick={(e) => {
+                              handleToggleRoadmapNode(node.id, node.status);
+                              if (node.status !== 'COMPLETED') {
+                                spawnXP('+25 XP Checkpoint!', e.clientX, e.clientY);
+                              } else {
+                                spawnXP('-25 XP Node Reset', e.clientX, e.clientY);
+                              }
+                            }}
+                            className={`p-3.5 rounded-xl border transition-all flex items-start gap-3.5 cursor-pointer ${
                               node.status === 'COMPLETED' 
                                 ? 'bg-emerald-500/[0.02] border-emerald-500/20 text-gray-400' 
                                 : node.status === 'IN_PROGRESS'
@@ -932,7 +983,7 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                                 </div>
                               )}
                             </div>
-                          </div>
+                          </motion.div>
                         ))}
                       </div>
                     </div>
@@ -1003,6 +1054,64 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                             >
                               📍 Out of Range
                             </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* HIGH-TECH RADAR MAP SIMULATOR */}
+                      <div className="border border-white/5 bg-black/40 rounded-xl p-4 flex flex-col md:flex-row items-center gap-5 relative overflow-hidden">
+                        {/* Radial Radar Scanning Canvas */}
+                        <div className="w-20 h-20 rounded-full border border-emerald-500/20 bg-emerald-950/20 flex items-center justify-center relative overflow-hidden shrink-0">
+                          {/* Radial sweeping line */}
+                          <div className="absolute inset-0 bg-[conic-gradient(from_0deg,transparent,rgba(16,185,129,0.18))] animate-spin" style={{ animationDuration: '3s' }} />
+                          {/* Range circles */}
+                          <div className="absolute w-14 h-14 rounded-full border border-emerald-500/10" />
+                          <div className="absolute w-7 h-7 rounded-full border border-emerald-500/5" />
+                          {/* Target center crosshair */}
+                          <div className="absolute top-0 bottom-0 w-[1px] bg-emerald-500/10" />
+                          <div className="absolute left-0 right-0 h-[1px] bg-emerald-500/10" />
+                          
+                          {/* Pulsing Coordinate Dot */}
+                          <motion.div
+                            animate={{
+                              scale: [1, 1.4, 1],
+                              opacity: [0.8, 1, 0.8]
+                            }}
+                            transition={{
+                              repeat: Infinity,
+                              duration: 1.5
+                            }}
+                            className={`absolute w-2.5 h-2.5 rounded-full shadow-lg ${
+                              gpsSim === 'VALID'
+                                ? 'bg-emerald-500 shadow-emerald-500/60 left-[45%] top-[45%]'
+                                : 'bg-red-500 shadow-red-500/60 left-[15%] top-[15%]'
+                            }`}
+                          />
+                        </div>
+
+                        {/* Telemetry info */}
+                        <div className="flex-1 space-y-1 font-mono text-[9px] text-gray-500 w-full">
+                          <div className="flex justify-between border-b border-white/5 pb-1">
+                            <span>Center Target:</span>
+                            <span className="text-white">37.7749° N (Auditorium)</span>
+                          </div>
+                          <div className="flex justify-between border-b border-white/5 pb-1">
+                            <span>Student Lock:</span>
+                            <span className={gpsSim === 'VALID' ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                              {gpsSim === 'VALID' ? '37.7749° N (AUDITORIUM)' : '40.7128° N (NEW YORK)'}
+                            </span>
+                          </div>
+                          <div className="flex justify-between border-b border-white/5 pb-1">
+                            <span>GPS Signal Strength:</span>
+                            <span className={gpsSim === 'VALID' ? 'text-emerald-400' : 'text-red-400'}>
+                              {gpsSim === 'VALID' ? 'Excellent (Locked)' : 'Poor (Degraded)'}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Geofence Status:</span>
+                            <span className={gpsSim === 'VALID' ? 'text-emerald-400 font-bold uppercase' : 'text-red-400 font-bold uppercase'}>
+                              {gpsSim === 'VALID' ? '✓ Within 20m Bounds' : '✗ Outside Geofence'}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -1097,84 +1206,178 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                 </div>
 
               </div>
-            </div>
+            </motion.div>
           )}
 
           {/* TAB 2: EVENTS WORKSHOP LIST */}
           {activeTab === 'events' && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
+            <motion.div
+              key="events"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="space-y-8"
+            >
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <h3 className="font-display font-bold text-lg text-white">Events Catalogue</h3>
                   <p className="text-xs text-gray-400">Discover and register for upcoming GDGoC chapter events, workshops, and hackathons.</p>
                 </div>
+                
+                {/* Simulated live active count */}
+                <div className="bg-blue-500/5 border border-blue-500/20 px-3.5 py-1.5 rounded-xl text-[10px] font-mono text-blue-400 flex items-center gap-2 w-fit">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping" />
+                  <span>{events.filter(e => e.status === 'UPCOMING').length} Upcoming Workshops Live</span>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {events.map(event => {
-                  const isRegistered = registeredEventIds.includes(event.id);
+              {/* CATEGORIES CHIPS FILTER */}
+              <div className="flex flex-wrap gap-2 border-b border-white/5 pb-5">
+                {['All', 'Artificial Intelligence', 'Mobile Development', 'Cloud Architecture', 'Web Development'].map(cat => {
+                  const count = cat === 'All' 
+                    ? events.length 
+                    : events.filter(e => e.category === cat).length;
+                  const isActive = selectedCategory === cat;
                   return (
-                    <div key={event.id} className="rounded-2xl border border-white/5 bg-white/[0.01] overflow-hidden flex flex-col justify-between">
-                      <div className="h-44 bg-slate-800 relative">
-                        <img className="w-full h-full object-cover" src={event.banner} alt={event.title} />
-                        <div className="absolute top-4 right-4 bg-[#0A0A0B]/80 text-white text-[10px] font-mono px-3 py-1 rounded-full border border-white/5 uppercase">
-                          {event.status}
-                        </div>
-                      </div>
-
-                      <div className="p-6 space-y-4 flex-1 flex flex-col justify-between">
-                        <div className="space-y-2">
-                          <div className="flex justify-between items-center">
-                            <span className="text-[9px] font-mono font-bold text-blue-400 bg-blue-500/10 px-2.5 py-0.5 rounded-full uppercase">{event.category}</span>
-                            <span className="text-[9px] font-mono text-gray-500 uppercase">Difficulty: {event.difficulty}</span>
-                          </div>
-                          <h4 className="font-display font-bold text-sm text-white leading-snug">{event.title}</h4>
-                          <p className="text-xs text-gray-400 leading-relaxed line-clamp-3">{event.description}</p>
-                        </div>
-
-                        <div className="pt-4 border-t border-white/5 space-y-3.5">
-                          <div className="grid grid-cols-2 gap-y-2 text-[10px] text-gray-500">
-                            <div>🎙 Speaker: <strong className="text-white">{event.speaker}</strong></div>
-                            <div>📍 Location: <strong className="text-white">{event.venue}</strong></div>
-                            <div>📅 Date: <strong className="text-white">{event.date}</strong></div>
-                            <div>⏰ Time: <strong className="text-white">{event.time} ({event.duration})</strong></div>
-                          </div>
-
-                          <div className="flex gap-2 pt-2">
-                            {event.status === 'UPCOMING' ? (
-                              isRegistered ? (
-                                <button
-                                  onClick={() => handleRegisterEvent(event.id, 'CANCEL')}
-                                  className="w-full py-2 bg-red-500/15 border border-red-500/20 text-red-400 hover:bg-red-500/25 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                                >
-                                  Cancel Booking
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={() => handleRegisterEvent(event.id, 'REGISTER')}
-                                  className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition-all flex justify-center items-center gap-1 cursor-pointer"
-                                >
-                                  Reserve Seat (Live Counter)
-                                </button>
-                              )
-                            ) : (
-                              <div className="w-full py-2 bg-white/5 text-gray-400 text-center rounded-xl text-xs font-semibold uppercase">
-                                Workshop Completed
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                    <button
+                      key={cat}
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+                        isActive 
+                          ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/15' 
+                          : 'bg-white/[0.02] border border-white/5 text-gray-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      <span>{cat}</span>
+                      <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-mono ${isActive ? 'bg-blue-700 text-white' : 'bg-white/5 text-gray-500'}`}>
+                        {count}
+                      </span>
+                    </button>
                   );
                 })}
               </div>
-            </div>
+
+              {/* EVENTS GRID */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {events
+                  .filter(event => selectedCategory === 'All' || event.category === selectedCategory)
+                  .map(event => {
+                    const isRegistered = registeredEventIds.includes(event.id);
+                    const registeredCount = registrations.filter(r => r.eventId === event.id && r.status === 'REGISTERED').length;
+                    const capacity = event.capacity || 100;
+                    const occupancyPct = Math.round((registeredCount / capacity) * 100);
+                    const seatsLeft = Math.max(0, capacity - registeredCount);
+                    
+                    return (
+                      <motion.div 
+                        layout
+                        key={event.id} 
+                        initial={{ opacity: 0, scale: 0.98 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.98 }}
+                        whileHover={{ y: -4 }}
+                        transition={{ duration: 0.25 }}
+                        className="rounded-2xl border border-white/5 bg-white/[0.01] overflow-hidden flex flex-col justify-between"
+                      >
+                        <div className="h-44 bg-slate-800 relative group overflow-hidden">
+                          <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" src={event.banner} alt={event.title} referrerPolicy="no-referrer" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                          
+                          <div className="absolute top-4 right-4 bg-black/70 backdrop-blur-md text-white text-[9px] font-mono font-bold px-2.5 py-1 rounded-full border border-white/10 uppercase tracking-wide">
+                            {event.status}
+                          </div>
+                          
+                          <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">
+                            <span className="text-[9px] font-mono font-bold text-blue-400 bg-blue-500/10 backdrop-blur-md px-2.5 py-0.5 rounded-full uppercase border border-blue-500/10">{event.category}</span>
+                            <span className="text-[9px] font-mono text-gray-400 bg-black/40 backdrop-blur-md px-2 py-0.5 rounded uppercase font-bold">Difficulty: {event.difficulty}</span>
+                          </div>
+                        </div>
+
+                        <div className="p-6 space-y-4 flex-1 flex flex-col justify-between">
+                          <div className="space-y-2">
+                            <h4 className="font-display font-bold text-sm text-white leading-snug">{event.title}</h4>
+                            <p className="text-xs text-gray-400 leading-relaxed line-clamp-3">{event.description}</p>
+                          </div>
+
+                          {/* SEATS METRIC GAUGE */}
+                          {event.status === 'UPCOMING' && (
+                            <div className="space-y-1.5 pt-2">
+                              <div className="flex justify-between text-[10px] text-gray-500 font-mono">
+                                <span>Seat Booking Progress</span>
+                                <span className={seatsLeft <= 10 ? 'text-red-400 font-bold' : 'text-gray-400'}>
+                                  {registeredCount} / {capacity} Seats ({seatsLeft} Left)
+                                </span>
+                              </div>
+                              <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden relative">
+                                <div 
+                                  className={`h-full rounded-full transition-all duration-500 ${
+                                    occupancyPct > 85 ? 'bg-red-500' : occupancyPct > 60 ? 'bg-yellow-500' : 'bg-blue-500'
+                                  }`} 
+                                  style={{ width: `${occupancyPct}%` }} 
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="pt-4 border-t border-white/5 space-y-4">
+                            <div className="grid grid-cols-2 gap-y-2 text-[10px] text-gray-500">
+                              <div className="truncate">🎙 Speaker: <strong className="text-white">{event.speaker}</strong></div>
+                              <div className="truncate">📍 Venue: <strong className="text-white">{event.venue}</strong></div>
+                              <div>📅 Date: <strong className="text-white">{event.date}</strong></div>
+                              <div>⏰ Time: <strong className="text-white">{event.time} ({event.duration})</strong></div>
+                            </div>
+
+                            <div className="flex gap-2 pt-1">
+                              {event.status === 'UPCOMING' ? (
+                                isRegistered ? (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      handleRegisterEvent(event.id, 'CANCEL');
+                                      spawnXP('-100 XP Seat Released', e.clientX, e.clientY);
+                                    }}
+                                    className="w-full py-2 bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 rounded-xl text-xs font-bold transition-all cursor-pointer text-center"
+                                  >
+                                    Cancel Seat Booking
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      handleRegisterEvent(event.id, 'REGISTER');
+                                      spawnXP('+100 XP Reserved Seat!', e.clientX, e.clientY);
+                                    }}
+                                    className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition-all flex justify-center items-center gap-1 cursor-pointer shadow-md shadow-blue-500/10"
+                                  >
+                                    Reserve Seat & Register
+                                  </button>
+                                )
+                              ) : (
+                                <div className="w-full py-2 bg-white/5 text-gray-500 text-center rounded-xl text-xs font-semibold uppercase tracking-wider">
+                                  Workshop Completed
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+              </div>
+            </motion.div>
           )}
 
           {/* TAB 3: PERSONAL AI MENTOR CHAT */}
           {activeTab === 'mentor' && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <motion.div
+              key="mentor"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="grid grid-cols-1 lg:grid-cols-3 gap-8"
+            >
               
               {/* CHAT MAIN INTERFACE */}
               <div className="lg:col-span-2 rounded-2xl border border-white/5 bg-white/[0.01] flex flex-col justify-between h-[600px] overflow-hidden">
@@ -1212,6 +1415,29 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                   )}
                 </div>
 
+                {/* SUGGESTED INTERACTIVE QUICK CHIPS */}
+                <div className="px-4 py-2.5 bg-black/20 border-t border-white/5 flex flex-wrap gap-2">
+                  <span className="text-[9px] font-mono text-gray-500 uppercase flex items-center shrink-0 mr-1">Quick Prompts:</span>
+                  {[
+                    '🗺️ Suggest GCP roadmap',
+                    '📦 How to Dockerize Express?',
+                    '⚡ Flutter CustomPainter',
+                    '🏆 GCP Associate Engineer Prep'
+                  ].map(prompt => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={(e) => {
+                        handleSendMentorMessage(prompt);
+                        spawnXP('+15 XP Career Consulting', e.clientX, e.clientY);
+                      }}
+                      className="text-[10px] font-medium bg-white/[0.02] hover:bg-white/5 hover:border-white/10 text-gray-400 hover:text-white px-2.5 py-1 rounded-lg border border-white/5 transition-all text-left truncate cursor-pointer"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+
                 {/* INPUT ZONE */}
                 <div className="p-4 bg-[#111113] border-t border-white/5 flex gap-2">
                   <input 
@@ -1225,7 +1451,7 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                     className="flex-1 p-3 rounded-xl border border-white/10 bg-black/40 text-xs text-white focus:outline-none focus:border-blue-600"
                   />
                   <button 
-                    onClick={handleSendMentorMessage}
+                    onClick={() => handleSendMentorMessage()}
                     className="px-5 bg-blue-600 hover:bg-blue-500 text-xs text-white font-bold rounded-xl transition-all cursor-pointer"
                   >
                     Ask Mentor
@@ -1277,12 +1503,19 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                 </div>
               </div>
 
-            </div>
+            </motion.div>
           )}
 
           {/* TAB 4: MY CERTIFICATES & BLOCKCHAIN VERIFICATION */}
           {activeTab === 'certificates' && (
-            <div className="space-y-6">
+            <motion.div
+              key="certificates"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="space-y-6"
+            >
               <div>
                 <h3 className="font-display font-bold text-lg text-white">Verified Digital Certificates</h3>
                 <p className="text-xs text-gray-400">These official GDGoC Chapter credentials are auto-generated from verified real-time coordinate check-ins.</p>
@@ -1295,7 +1528,11 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {certificates.map(cert => (
-                    <div key={cert.id} className="p-6 rounded-2xl border border-blue-500/20 bg-gradient-to-b from-blue-950/10 to-transparent flex flex-col justify-between space-y-6 relative overflow-hidden">
+                    <motion.div 
+                      whileHover={{ scale: 1.01, y: -4 }}
+                      key={cert.id} 
+                      className="p-6 rounded-2xl border border-blue-500/20 bg-gradient-to-b from-blue-950/10 to-transparent flex flex-col justify-between space-y-6 relative overflow-hidden"
+                    >
                       <div className="absolute -top-10 -right-10 w-44 h-44 rounded-full bg-blue-500/5 blur-[40px]" />
                       
                       <div className="space-y-4">
@@ -1331,6 +1568,7 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                             <Share2 className="w-3.5 h-3.5" /> Share on LinkedIn
                           </a>
                           <button
+                            type="button"
                             onClick={() => {
                               showToast('Generating Signed PDF file for download...', 'info');
                             }}
@@ -1340,16 +1578,23 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                           </button>
                         </div>
                       </div>
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
               )}
-            </div>
+            </motion.div>
           )}
 
           {/* TAB 5: ANNOUNCEMENTS BROADCAST */}
           {activeTab === 'announcements' && (
-            <div className="space-y-6">
+            <motion.div
+              key="announcements"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="space-y-6"
+            >
               <div>
                 <h3 className="font-display font-bold text-lg text-white">Chapter Broadcast feed</h3>
                 <p className="text-xs text-gray-400">Stay up to date with official alerts, schedules, and timeline changes published by chapter advisors.</p>
@@ -1357,7 +1602,11 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
 
               <div className="space-y-6">
                 {announcements.map(ann => (
-                  <div key={ann.id} className="p-6 rounded-2xl border border-white/5 bg-white/[0.01] relative space-y-4">
+                  <motion.div 
+                    whileHover={{ scale: 1.005, borderColor: 'rgba(255,255,255,0.08)' }}
+                    key={ann.id} 
+                    className="p-6 rounded-2xl border border-white/5 bg-white/[0.01] relative space-y-4 overflow-hidden"
+                  >
                     {ann.isPinned && (
                       <span className="absolute top-6 right-6 text-[9px] font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded uppercase tracking-wider">
                         ★ PINNED ALERT
@@ -1365,7 +1614,7 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                     )}
 
                     <div className="flex items-center gap-3">
-                      <img className="w-8 h-8 rounded-full object-cover" src={ann.authorAvatar} alt="Author" />
+                      <img className="w-8 h-8 rounded-full object-cover" src={ann.authorAvatar} alt="Author" referrerPolicy="no-referrer" />
                       <div>
                         <h4 className="text-xs font-bold text-white leading-none">{ann.authorName}</h4>
                         <span className="text-[9px] text-gray-500 uppercase font-bold tracking-wider mt-1 block">{ann.authorRole}</span>
@@ -1381,15 +1630,22 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                       <span>✓ Received by Chapter Node</span>
                       <span>Published on: {ann.createdAt}</span>
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
-            </div>
+            </motion.div>
           )}
 
           {/* TAB 6: CREATE EVENT WITH AI PLANNER ASSISTANT */}
           {activeTab === 'create-event' && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <motion.div
+              key="create-event"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="grid grid-cols-1 lg:grid-cols-3 gap-8"
+            >
               
               {/* AI GENERATOR INPUT ZONE */}
               <div className="lg:col-span-1 space-y-6">
@@ -1615,12 +1871,19 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                 </form>
               </div>
 
-            </div>
+            </motion.div>
           )}
 
           {/* TAB 7: BROADCAST PORTAL */}
           {activeTab === 'broadcast' && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <motion.div
+              key="broadcast"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="grid grid-cols-1 lg:grid-cols-3 gap-8"
+            >
               
               <div className="lg:col-span-2">
                 <form onSubmit={handlePublishAnnouncement} className="p-6 rounded-2xl border border-white/5 bg-white/[0.01] space-y-4">
@@ -1688,12 +1951,19 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                 </div>
               </div>
 
-            </div>
+            </motion.div>
           )}
 
           {/* TAB 8: KNOWLEDGE BASE UPLOADS (RAG SEEDING) */}
           {activeTab === 'knowledge' && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <motion.div
+              key="knowledge"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="grid grid-cols-1 lg:grid-cols-3 gap-8"
+            >
               
               <div className="lg:col-span-2 space-y-6">
                 <div className="flex justify-between items-center">
@@ -1779,12 +2049,19 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                 </form>
               </div>
 
-            </div>
+            </motion.div>
           )}
 
           {/* TAB 9: ANALYTICS GRAPHS */}
           {activeTab === 'analytics' && (
-            <div className="space-y-6">
+            <motion.div
+              key="analytics"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="space-y-6"
+            >
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 
                 <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.01]">
@@ -1840,13 +2117,28 @@ export default function StudentDashboard({ currentUser, onLogout, onSwitchRole }
                   })}
                 </div>
               </div>
-            </div>
+            </motion.div>
           )}
-
-
-
+          </AnimatePresence>
         </div>
       </main>
+
+      {/* FLOATING XP PARTICLES OVERLAY */}
+      <AnimatePresence>
+        {floatingPoints.map(pt => (
+          <motion.div
+            key={pt.id}
+            initial={{ opacity: 1, scale: 0.8, y: pt.y - 10, x: pt.x - 40 }}
+            animate={{ opacity: 0, scale: 1.2, y: pt.y - 140, x: pt.x + (Math.random() * 40 - 20) }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 1.1, ease: 'easeOut' }}
+            className="fixed pointer-events-none z-[999] select-none font-display font-black text-xs md:text-sm tracking-wider px-3 py-1.5 rounded-full bg-gradient-to-r from-yellow-500 to-amber-400 text-black shadow-lg shadow-amber-500/30 flex items-center gap-1 border border-yellow-200/50"
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            {pt.text}
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>
   );
 }
